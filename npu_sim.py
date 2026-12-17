@@ -17,6 +17,21 @@ TEMPLATES: dict[str, list[list[int]]] = {
         [1, 1, 1],
         [0, 1, 0],
     ],
+    "-": [
+        [0, 0, 0],
+        [1, 1, 1],
+        [0, 0, 0],
+    ],
+    "|": [
+        [0, 1, 0],
+        [0, 1, 0],
+        [0, 1, 0],
+    ],
+}
+
+PENALTY_TEMPLATES: dict[str, list[list[int]]] = {
+    label: [[-1 if cell == 0 else cell for cell in row] for row in grid]
+    for label, grid in TEMPLATES.items()
 }
 
 
@@ -81,11 +96,30 @@ def mac_score(grid: list[list[int]], template: list[list[int]]) -> int:
     return score
 
 
-def classify(grid: list[list[int]]) -> tuple[str, dict[str, int]]:
-    """Classify a 3x3 grid as 'X', '+', or 'UNKNOWN' based on MAC scores."""
+def draw_grid(grid: list[list[int]]) -> None:
+    """Display a 3x3 grid visually using ■ (1) and □ (0)."""
+    for row in grid:
+        line = " ".join("■" if cell == 1 else "□" for cell in row)
+        try:
+            print(line)
+        except UnicodeEncodeError:
+            print(" ".join("#" if cell == 1 else "." for cell in row))
+
+
+def format_scores(scores: dict[str, int]) -> str:
+    """Format a score dictionary into a compact display string."""
+    return ", ".join(f"{label}={score}" for label, score in scores.items())
+
+
+def classify(
+    grid: list[list[int]],
+    templates: dict[str, list[list[int]]] | None = None,
+) -> tuple[str, dict[str, int]]:
+    """Classify a 3x3 grid against templates based on MAC scores."""
     validate_grid(grid)
+    active_templates = TEMPLATES if templates is None else templates
     scores: dict[str, int] = {}
-    for label, template in TEMPLATES.items():
+    for label, template in active_templates.items():
         scores[label] = mac_score(grid, template)
 
     max_score = max(scores.values())
@@ -112,10 +146,12 @@ def save_json(path: str, data: dict) -> None:
 
 
 def mode_user_input() -> None:
-    """Handle Mode 1: read a 3x3 grid, compute MAC scores, classify, and optionally save."""
+    """Handle Mode 1: read a 3x3 grid, draw it, compute MAC scores, classify, and optionally save."""
     grid = input_grid()
+    print("\n[Pattern]")
+    draw_grid(grid)
     result, scores = classify(grid)
-    print(f"\n[MAC score] X={scores['X']}, +={scores['+']}")
+    print(f"\n[MAC score] {format_scores(scores)}")
     print(f"[Result] {result}")
 
     save_choice = input("Save to data.json? (y/n): ").strip().lower()
@@ -179,7 +215,7 @@ def mode_analyze() -> None:
             continue
 
         results.append({"id": item_id, "label": label, "scores": scores})
-        print(f"{item_id}: {label} (X={scores['X']}, +={scores['+']})")
+        print(f"{item_id}: {label} ({format_scores(scores)})")
 
     try:
         save_json(RESULT_PATH, {"results": results})
@@ -190,6 +226,20 @@ def mode_analyze() -> None:
     print(f"Results saved to {RESULT_PATH}.")
 
 
+def mode_show_templates() -> None:
+    """Handle Mode 3: display all registered pattern templates."""
+    print("\n[Template List]")
+    for label, grid in TEMPLATES.items():
+        print(f"\nTemplate '{label}':")
+        for row in grid:
+            visual = " ".join("■" if cell == 1 else "□" for cell in row)
+            try:
+                print(f"  {visual}   {row}")
+            except UnicodeEncodeError:
+                fallback = " ".join("#" if cell == 1 else "." for cell in row)
+                print(f"  {fallback}   {row}")
+
+
 def main() -> None:
     """Run the Mini NPU Simulator menu loop."""
     print("=== Mini NPU Simulator ===")
@@ -197,6 +247,7 @@ def main() -> None:
         print("\n[Select Mode]")
         print("1. User input (3x3)")
         print("2. Analyze data.json")
+        print("3. Show template list")
         print("0. Exit")
         try:
             choice = input("Select: ").strip()
@@ -204,14 +255,18 @@ def main() -> None:
                 mode_user_input()
             elif choice == "2":
                 mode_analyze()
+            elif choice == "3":
+                mode_show_templates()
             elif choice == "0":
                 print("Exiting the program.")
                 break
             else:
-                print("Please choose 0, 1, or 2.")
+                print("Please choose 0, 1, 2, or 3.")
         except (EOFError, KeyboardInterrupt):
             print("\nExiting the program.")
             break
+        except Exception as exc:  # pragma: no cover - safety net against unexpected crashes
+            print(f"Unexpected error: {exc}")
 
 
 if __name__ == "__main__":

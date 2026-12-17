@@ -53,13 +53,47 @@ def input_grid() -> list[list[int]]:
     return grid
 
 
-def mode_user_input() -> None:
-    """Handle Mode 1: read a 3x3 grid from user input."""
-    grid = input_grid()
-    print("\n[Input Grid]")
+def validate_grid(grid: object) -> None:
+    """Validate that grid is a 3x3 list of 0s and 1s."""
+    if not isinstance(grid, list) or len(grid) != 3:
+        raise ValueError("Not a 3x3 array")
+
     for row in grid:
-        print(" ".join(str(cell) for cell in row))
-    # TODO (Level 2): calculate MAC scores & classify
+        if not isinstance(row, list) or len(row) != 3:
+            raise ValueError("Not a 3x3 array")
+        for cell in row:
+            if isinstance(cell, bool) or not isinstance(cell, int) or cell not in (0, 1):
+                raise ValueError("Grid values must be 0 or 1")
+
+
+def mac_score(grid: list[list[int]], template: list[list[int]]) -> int:
+    """Compute the MAC (Multiply-Accumulate) score using nested loops."""
+    score = 0
+    for i in range(3):
+        for j in range(3):
+            score += grid[i][j] * template[i][j]
+    return score
+
+
+def classify(grid: list[list[int]]) -> tuple[str, dict[str, int]]:
+    """Classify a 3x3 grid as 'X', '+', or 'UNKNOWN' based on MAC scores."""
+    validate_grid(grid)
+    scores: dict[str, int] = {}
+    for label, template in TEMPLATES.items():
+        scores[label] = mac_score(grid, template)
+
+    max_score = max(scores.values())
+    best_labels = [label for label, s in scores.items() if s == max_score]
+    result = best_labels[0] if len(best_labels) == 1 else "UNKNOWN"
+    return result, scores
+
+
+def mode_user_input() -> None:
+    """Handle Mode 1: read a 3x3 grid, compute MAC scores, and classify."""
+    grid = input_grid()
+    result, scores = classify(grid)
+    print(f"\n[MAC score] X={scores['X']}, +={scores['+']}")
+    print(f"[Result] {result}")
     # TODO (Level 3): save to data.json
 
 
@@ -78,19 +112,18 @@ def main() -> None:
         print("0. Exit")
         try:
             choice = input("Select: ").strip()
+            if choice == "1":
+                mode_user_input()
+            elif choice == "2":
+                mode_analyze()
+            elif choice == "0":
+                print("Exiting the program.")
+                break
+            else:
+                print("Please choose 0, 1, or 2.")
         except (EOFError, KeyboardInterrupt):
             print("\nExiting the program.")
             break
-
-        if choice == "1":
-            mode_user_input()
-        elif choice == "2":
-            mode_analyze()
-        elif choice == "0":
-            print("Exiting the program.")
-            break
-        else:
-            print("Please choose 0, 1, or 2.")
 
 
 if __name__ == "__main__":

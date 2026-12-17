@@ -1,0 +1,65 @@
+{
+  "results": [
+    {
+      "id": "p1",
+      "label": "X",
+      "scores": {
+        "X": 5,
+        "+": 1
+      }
+    },
+    {
+      "id": "p2",
+      "label": "+",
+      "scores": {
+        "X": 1,
+        "+": 5
+      }
+    },
+    {
+      "id": "p3",
+      "label": "X",
+      "scores": {
+        "X": 4,
+        "+": 1
+      }
+    },
+    {
+      "id": "p4",
+      "label": "+",
+      "scores": {
+        "X": 2,
+        "+": 5
+      }
+    },
+    {
+      "id": "p5",
+      "label": "UNKNOWN",
+      "scores": {
+        "X": 5,
+        "+": 5
+      }
+    },
+    {
+      "id": "p6",
+      "label": "INVALID",
+      "error": "Not a 3x3 array"
+    },
+    {
+      "id": "my_x",
+      "label": "X",
+      "scores": {
+        "X": 5,
+        "+": 1
+      }
+    },
+    {
+      "id": "my_plus",
+      "label": "+",
+      "scores": {
+        "X": 1,
+        "+": 5
+      }
+    }
+  ]
+}

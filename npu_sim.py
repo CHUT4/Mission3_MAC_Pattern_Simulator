@@ -1,5 +1,11 @@
 """Mini NPU Simulator — Classifying 3x3 Patterns (X, +) with MAC Operations."""
 
+import json
+import os
+
+DATA_PATH = "data.json"
+RESULT_PATH = "result.json"
+
 TEMPLATES: dict[str, list[list[int]]] = {
     "X": [
         [1, 0, 1],
@@ -88,18 +94,100 @@ def classify(grid: list[list[int]]) -> tuple[str, dict[str, int]]:
     return result, scores
 
 
+def load_patterns(path: str) -> list[dict]:
+    """Load the patterns list from a JSON file."""
+    with open(path, "r", encoding="utf-8") as file:
+        data = json.load(file)
+
+    if not isinstance(data, dict) or "patterns" not in data or not isinstance(data["patterns"], list):
+        raise ValueError("Invalid JSON format: missing 'patterns' list")
+
+    return data["patterns"]
+
+
+def save_json(path: str, data: dict) -> None:
+    """Save a dictionary to a JSON file with indent=2 and ensure_ascii=False."""
+    with open(path, "w", encoding="utf-8") as file:
+        json.dump(data, file, indent=2, ensure_ascii=False)
+
+
 def mode_user_input() -> None:
-    """Handle Mode 1: read a 3x3 grid, compute MAC scores, and classify."""
+    """Handle Mode 1: read a 3x3 grid, compute MAC scores, classify, and optionally save."""
     grid = input_grid()
     result, scores = classify(grid)
     print(f"\n[MAC score] X={scores['X']}, +={scores['+']}")
     print(f"[Result] {result}")
-    # TODO (Level 3): save to data.json
+
+    save_choice = input("Save to data.json? (y/n): ").strip().lower()
+    if save_choice != "y":
+        return
+
+    while True:
+        pattern_id = input("Name to save (id): ").strip()
+        if pattern_id:
+            break
+        print("  Name cannot be empty. Please try again.")
+
+    if os.path.exists(DATA_PATH):
+        try:
+            patterns = load_patterns(DATA_PATH)
+        except (json.JSONDecodeError, ValueError, OSError) as exc:
+            print(f"Failed to read {DATA_PATH}: {exc}")
+            return
+    else:
+        patterns = []
+
+    patterns.append({"id": pattern_id, "grid": grid})
+    try:
+        save_json(DATA_PATH, {"patterns": patterns})
+    except OSError as exc:
+        print(f"Failed to save {DATA_PATH}: {exc}")
+        return
+
+    print(f"Saved to {DATA_PATH}. ({len(patterns)} total)")
 
 
 def mode_analyze() -> None:
-    """Handle Mode 2: analyze arrays stored in data.json."""
-    print("Analyze data.json is not implemented yet (Level 3).")
+    """Handle Mode 2: analyze arrays stored in data.json and save results to result.json."""
+    try:
+        patterns = load_patterns(DATA_PATH)
+    except FileNotFoundError:
+        print(f"{DATA_PATH} not found.")
+        return
+    except (json.JSONDecodeError, ValueError, OSError) as exc:
+        print(f"Failed to read {DATA_PATH}: {exc}")
+        return
+
+    print(f"\n[Analyze {DATA_PATH}] {len(patterns)} arrays")
+    results: list[dict] = []
+
+    for idx, item in enumerate(patterns, start=1):
+        if not isinstance(item, dict):
+            item_id = f"item_{idx}"
+            err = "Invalid pattern entry"
+            results.append({"id": item_id, "label": "INVALID", "error": err})
+            print(f"{item_id}: INVALID ({err})")
+            continue
+
+        item_id = str(item.get("id", f"item_{idx}"))
+        grid = item.get("grid")
+        try:
+            label, scores = classify(grid)
+        except ValueError as exc:
+            results.append({"id": item_id, "label": "INVALID", "error": str(exc)})
+            print(f"{item_id}: INVALID ({exc})")
+            continue
+
+        results.append({"id": item_id, "label": label, "scores": scores})
+        print(f"{item_id}: {label} (X={scores['X']}, +={scores['+']})")
+
+    try:
+        save_json(RESULT_PATH, {"results": results})
+    except OSError as exc:
+        print(f"Failed to save {RESULT_PATH}: {exc}")
+        return
+
+    print(f"Results saved to {RESULT_PATH}.")
 
 
 def main() -> None:
